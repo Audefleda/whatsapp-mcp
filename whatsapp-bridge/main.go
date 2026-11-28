@@ -207,7 +207,7 @@ type SendMessageRequest struct {
 func normalizeMentionJIDs(mentions []string) []string {
 	normalized := make([]string, 0, len(mentions))
 	for _, mention := range mentions {
-		mention = strings.TrimSpace(strings.TrimPrefix(mention, "@"))
+		mention = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(mention), "@"))
 		if mention == "" {
 			continue
 		}
@@ -217,6 +217,22 @@ func normalizeMentionJIDs(mentions []string) []string {
 		normalized = append(normalized, mention)
 	}
 	return normalized
+}
+
+// buildTextMessage keeps text and real mention metadata together without network I/O.
+func buildTextMessage(message string, mentions []string) *waProto.Message {
+	mentionJIDs := normalizeMentionJIDs(mentions)
+	if len(mentionJIDs) == 0 {
+		return &waProto.Message{Conversation: proto.String(message)}
+	}
+	return &waProto.Message{
+		ExtendedTextMessage: &waProto.ExtendedTextMessage{
+			Text: proto.String(message),
+			ContextInfo: &waProto.ContextInfo{
+				MentionedJID: mentionJIDs,
+			},
+		},
+	}
 }
 
 // Function to send a WhatsApp message
@@ -375,17 +391,7 @@ func sendWhatsAppMessage(client *whatsmeow.Client, recipient string, message str
 			}
 		}
 	} else {
-		mentionJIDs := normalizeMentionJIDs(mentions)
-		if len(mentionJIDs) > 0 {
-			msg.ExtendedTextMessage = &waProto.ExtendedTextMessage{
-				Text: proto.String(message),
-				ContextInfo: &waProto.ContextInfo{
-					MentionedJID: mentionJIDs,
-				},
-			}
-		} else {
-			msg.Conversation = proto.String(message)
-		}
+		msg = buildTextMessage(message, mentions)
 	}
 
 	// Send message

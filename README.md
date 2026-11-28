@@ -141,6 +141,46 @@ Claude can access the following tools to interact with WhatsApp:
 - **send_audio_message**: Send an audio file as a WhatsApp voice message (requires the file to be an .ogg opus file or ffmpeg must be installed)
 - **download_media**: Download media from a WhatsApp message and get the local file path
 
+### Real user mentions in text messages
+
+The local bridge includes the focused change from
+[upstream PR #321](https://github.com/lharries/whatsapp-mcp/pull/321), commit
+`cb7ac64480ed2836899ac73613ba93cb4f670ac7`, plus Python MCP forwarding and offline tests.
+No unrelated edit/delete features or dependency upgrades are required.
+
+`send_message` accepts the optional `mentions` list. For each mentioned person,
+include `@<user ID>` in the text and their verified phone number (country code,
+digits only) or full personal JID in the list. Full `@lid` JIDs are preserved;
+do not infer whether an ID is a phone number or LID from its length.
+
+```python
+send_message(
+    recipient="GROUP_JID",
+    message="Hello @15550000001 and @100000000000001",
+    mentions=["15550000001", "100000000000001@lid"],
+)
+```
+
+The example uses synthetic IDs and must not be sent as a test. The bridge sets
+`ExtendedTextMessage.ContextInfo.MentionedJID` so the mentions are real tags.
+Without `mentions` (or with `None`/`[]`), existing plain-text behavior is unchanged;
+an `@` in the text alone does not tag anyone. This extension covers text messages,
+not media captions or incoming mention extraction.
+
+Run offline tests without starting the bridge or sending messages:
+
+```sh
+cd whatsapp-bridge
+go test ./...
+cd ../whatsapp-mcp-server
+.venv/bin/python -B -m unittest -v test_mentions
+```
+
+After installing the change, restart the existing bridge in its owning terminal
+and reconnect the Python MCP clients (including Windows Codex over SSH). An
+already running Go binary or Python process does not reload changed source.
+Use exactly one bridge; do not re-link or copy its WhatsApp session.
+
 ### Media Handling Features
 
 The MCP server supports both sending and receiving various media types:

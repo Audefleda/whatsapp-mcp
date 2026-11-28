@@ -157,14 +157,19 @@ def get_message_context(
 @mcp.tool()
 def send_message(
     recipient: str,
-    message: str
+    message: str,
+    mentions: Optional[List[str]] = None
 ) -> Dict[str, Any]:
     """Send a WhatsApp message to a person or group. For group chats use the JID.
 
     Args:
         recipient: The recipient - either a phone number with country code but no + or other symbols,
                  or a JID (e.g., "123456789@s.whatsapp.net" or a group JID like "123456789@g.us")
-        message: The message text to send
+        message: The message text to send. For each mention include @<user ID> in the text.
+        mentions: Optional list of verified phone numbers (country code, digits only) or full
+                  personal JIDs, including @s.whatsapp.net or @lid. These become real WhatsApp
+                  mentions. Plain @text without this list does not tag anyone. Never infer a
+                  phone number or LID from its length; resolve the person's identity first.
     
     Returns:
         A dictionary containing success status and a status message
@@ -177,7 +182,7 @@ def send_message(
         }
     
     # Call the whatsapp_send_message function with the unified recipient parameter
-    success, status_message = whatsapp_send_message(recipient, message)
+    success, status_message = whatsapp_send_message(recipient, message, mentions=mentions)
     return {
         "success": success,
         "message": status_message
