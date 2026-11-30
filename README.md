@@ -84,6 +84,51 @@ Here's an example of what you can do when it's connected to Claude.
 
    Or restart Cursor.
 
+### Windows Codex with an existing Mac installation
+
+If the WhatsApp bridge and Python environment already run on a Mac, Windows
+Codex can launch the Python MCP server on the Mac over SSH and carry MCP over
+standard input and output. The bridge, WhatsApp session, and SQLite database
+stay on the Mac. The bridge is started separately and its HTTP port does not
+need to be reachable from Windows.
+
+1. Choose a stable hostname that resolves from Windows, such as
+   `your-mac.local`. Use the hostname as the SSH destination so Windows can
+   resolve the current address when opening a new connection.
+2. Set up SSH key authentication on the private network. Verify the Mac's
+   SSH host key through a trusted channel and save it in Windows
+   `known_hosts`. Test the connection with `ssh -T -o BatchMode=yes -o StrictHostKeyChecking=yes mac-user@your-mac.local "printf SSH_OK"`.
+   The command should produce only `SSH_OK` on stdout. If the same verified
+   Mac key is already stored under a previous address, you can also use
+   `-o HostKeyAlias=<previous-known-hosts-name>` in the test and Codex
+   arguments. This alias is used for host key lookup, while SSH still
+   connects to the hostname.
+3. Add the following to `%USERPROFILE%\.codex\config.toml`, replacing the Mac
+   username, hostname, and absolute paths. The example uses an existing
+   Python virtual environment on the Mac.
+
+   ```toml
+   [mcp_servers.whatsapp]
+   command = 'C:\Windows\System32\OpenSSH\ssh.exe'
+   args = [
+     "-T",
+     "-o", "BatchMode=yes",
+     "-o", "StrictHostKeyChecking=yes",
+     "-o", "ConnectTimeout=8",
+     "mac-user@your-mac.local",
+     "cd '/absolute/path/to/whatsapp-mcp/whatsapp-mcp-server' && exec '/absolute/path/to/whatsapp-mcp/whatsapp-mcp-server/.venv/bin/python' -B main.py",
+   ]
+   ```
+
+4. Reload MCP connections or restart Codex. Try
+   `list_chats(limit=1, include_last_message=true)` as a read check.
+   Using `include_last_message=true` avoids a SQL join issue in versions
+   affected by the `false` case. A successful read verifies the MCP
+   connection and local database access. Live WhatsApp operations also
+   require the Mac bridge to be connected.
+
+Paths returned for downloaded media refer to the Mac filesystem.
+
 ### Windows Compatibility
 
 If you're running this project on Windows, be aware that `go-sqlite3` requires **CGO to be enabled** in order to compile and work properly. By default, **CGO is disabled on Windows**, so you need to explicitly enable it and have a C compiler installed.
